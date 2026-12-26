@@ -109,8 +109,10 @@ class MainActivity : Activity() {
         "com.amazon.amazonvideo.livingroom", "com.disney.disneyplus", "com.google.android.youtube.tv", "it.rainet.androidtv",
         "it.mediaset.infinitytv", "com.dazn", "com.spotify.tv.android", "com.google.android.youtube.tvmusic", "tv.twitch.android.app",
     )
-    private val last = listOf("com.android.vending", "com.android.tv.settings")
-    private val names = mapOf("com.tcl.tv" to "Canali TV", "com.android.vending" to "Play Store", "com.android.tv.settings" to "Impostazioni")
+    // asked to the system: the package changes with the brand, and on the Sony it is not listed among the apps at all
+    private val tvSettings by lazy { Intent(Settings.ACTION_SETTINGS).resolveActivity(packageManager)?.packageName.orEmpty() }
+    private val last by lazy { listOf("com.android.vending", tvSettings) }
+    private val names by lazy { mapOf("com.tcl.tv" to "Canali TV", "com.android.vending" to "Play Store", tvSettings to "Impostazioni") }
     // TCL/Google background services that only clutter the row
     private val hidden = setOf("dev.stek.tvhome", "com.tcl.guard", "com.tcl.messagebox", "com.tcl.partnercustomizer", "com.tcl.suspension",
         "com.tcl.smartalexa", "com.tcl.dashboard", "com.tcl.waterfall.overseas", "com.google.android.play.games")
@@ -291,11 +293,12 @@ class MainActivity : Activity() {
     private fun appItems(): List<Item> {
         val pm = packageManager
         val pkgs = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
-            .map { it.activityInfo.packageName }.plus(last).distinct().filter { it !in hidden && it !in removed() }
+            .map { it.activityInfo.packageName }.plus(last).distinct().filter { it !in hidden && (it !in removed() || it == tvSettings) }
         fun rank(p: String) = priority.indexOf(p).takeIf { it >= 0 } ?: last.indexOf(p).takeIf { it >= 0 }?.let { 10_000 + it } ?: 1_000
         val saved = prefs.getString("apps_order2", "")!!.split(",")
         return pkgs.mapNotNull { pkg ->
-            val launch = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg) ?: return@mapNotNull null
+            val launch = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
+                ?: Intent(Settings.ACTION_SETTINGS).takeIf { pkg == tvSettings && pkg.isNotEmpty() } ?: return@mapNotNull null
             val label = names[pkg] ?: runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
             val banner = runCatching { pm.getActivityBanner(launch) ?: pm.getApplicationBanner(pkg) }.getOrNull()
             Item("app:$pkg", label, art = banner ?: pm.getApplicationIcon(pkg), iconOnly = banner == null, meta = "App", payload = launch)
@@ -546,6 +549,11 @@ class MainActivity : Activity() {
         if (zone == "top") { when (ti) { 0 -> openSearch(); 1 -> explainCast(); else -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }; return }
         val s = cur() ?: return; val item = s.items.getOrNull(selOf(s)) ?: return
         if (item.key == SEARCH) { openSearch(); return }
+        if (item.key == "app:$tvSettings") { // where people look to undo things: TVHome's own exit lives here
+            AlertDialog.Builder(this).setTitle("Impostazioni").setItems(arrayOf("Impostazioni della TV", "Togli TVHome da questa TV…")) { _, i ->
+                if (i == 0) runCatching { startActivity(item.payload as Intent) } else Restore.start(this) }.show()
+            return
+        }
         when (val p = item.payload) {
             is Intent -> runCatching { startActivity(p) }.onFailure { toast("Impossibile aprire ${item.name}") }
             is Title -> DetailActivity.open(this, p)
@@ -586,9 +594,10 @@ class MainActivity : Activity() {
         }
         if (!it.key.startsWith("app:")) return
         val pkg = it.key.removePrefix("app:"); val gone = removed()
-        val menu = listOf("Sposta", "Togli dalla Home") + if (gone.isNotEmpty()) listOf("Rimetti un'app tolta… (${gone.size})") else emptyList()
+        // Impostazioni always stays: it is the only way out of TVHome
+        val menu = (if (pkg == tvSettings) listOf("Sposta") else listOf("Sposta", "Togli dalla Home")) + if (gone.isNotEmpty()) listOf("Rimetti un'app tolta… (${gone.size})") else emptyList()
         AlertDialog.Builder(this).setTitle(it.name).setItems(menu.toTypedArray()) { _, i ->
-            when (i) {
+            when (if (i > 0 && pkg == tvSettings) 2 else i) {
                 0 -> { moving = it.key; shownKey = null; layout(false) }
                 1 -> { prefs.edit().putString("apps_removed", (gone + pkg).joinToString(",")).apply(); refreshApps(); toast("${it.name} tolta dalla Home") }
                 2 -> pickRestore(gone)
@@ -627,7 +636,7 @@ class MainActivity : Activity() {
 
     // ---------- lifecycle ----------
     override fun onResume() {
-        super.onResume(); dusk.start(); refreshWifi(); ensureVoice()
+        super.onResume(); dusk.start(); refreshWifi(); ensureVoice(); Restore.resume(this)
         if (busy) resetCinema()
         if (sections.isNotEmpty()) { // "Continua" may have changed while watching, and cards were freed in onStop
             val had = sections.firstOrNull()?.label == "Continua"; val now = store.list().isNotEmpty()
@@ -655,6 +664,8 @@ class MainActivity : Activity() {
         Img.clear()
     }
 
+    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) LedService.ensure(this) }
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) { if (code == LedService.ASK) LedService.answered(this, result, data) }
     override fun onPause() { super.onPause(); dusk.stop(); front = false; ui.removeCallbacks(refresh); dwell?.let { ui.removeCallbacks(it) } }
 
     private fun refreshWifi() {

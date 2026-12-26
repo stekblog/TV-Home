@@ -87,7 +87,19 @@ adb shell pm disable-user --user 0 com.google.android.tvlauncher
 > **Fill in your own values.** Anything that depends on your network is left for you to complete. Replace `<TV_IP>` above with your TV's address. The same goes for `sony-restore.sh`, which reads it from the `TV_IP` variable:
 > `TV_IP=<your TV's IP> ./sony-restore.sh`
 
-### Build from source
+### LEDs behind the TV (optional)
+
+An addressable strip behind the TV follows whatever is on screen, in every app, with no extra box: TVHome sends the colours over Wi-Fi to a [WLED](https://kno.wled.ge) controller. It finds the controller by itself; without one, nothing happens.
+
+```bash
+adb shell appops set dev.stek.tvhome PROJECT_MEDIA allow   # otherwise Android asks at every start
+# only if the strip also runs up the left side and down the right one: how many LEDs are on each
+adb shell am start -S -n dev.stek.tvhome/.MainActivity --ei ledsLeft 33 --ei ledsRight 33
+```
+
+The strip starts at the bottom left, looking at the screen. Protected apps such as Netflix cannot be read, so there the LEDs stay off. In WLED, set the current limit to what your power supply can give.
+
+## Build from source
 
 ```bash
 git clone https://github.com/stek765/TV-Home.git && cd TV-Home
