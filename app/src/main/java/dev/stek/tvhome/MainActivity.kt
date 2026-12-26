@@ -19,6 +19,7 @@ import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
@@ -195,14 +196,45 @@ class MainActivity : Activity() {
         setContentView(root)
 
         remote = sc.cachedHome()
-        build(0, animate = false)
+        build(0, animate = false) // onResume downloads the fresh rows
+    }
+
+    // ---------- fresh rows ----------
+    private var nextFetch = 0L
+    private var fetching = false
+    private var front = false // the Home is on screen
+    private var touched = false // a key was pressed since the Home came back
+    private val refresh = Runnable { refreshRows() }
+
+    /** The Home is the launcher and stays alive for weeks: the rows are downloaded again when you come back to it, at most every 3 hours. */
+    private fun refreshRows() {
+        if (fetching || SystemClock.elapsedRealtime() < nextFetch) return
+        fetching = true
         io.execute {
-            val fresh = runCatching { sc.home() }
+            val fresh = runCatching { sc.home().also { r -> check(r.any { it.second.isNotEmpty() }) { "empty catalogue" } } }
             ui.post {
-                fresh.onSuccess { if (remote.isEmpty()) { remote = it; build(0, animate = false) } } // a cached home on screen waits for the next start: no jumps
-                if (fresh.isFailure && remote.isEmpty()) toast("Nessuna connessione: controlla il Wi-Fi in alto a destra")
+                fetching = false
+                fresh.onSuccess { nextFetch = SystemClock.elapsedRealtime() + 3 * 3_600_000L; showRows(it) }
+                if (fresh.isFailure) {
+                    if (remote.isEmpty()) toast("Nessuna connessione: controlla il Wi-Fi in alto a destra")
+                    if (front) ui.postDelayed(refresh, 30_000) // just out of standby the Wi-Fi is often not up yet
+                }
             }
         }
+    }
+
+    /** Every section is rebuilt when you move to it; the one on screen changes right away only if nobody is using it: no jumps. */
+    private fun showRows(rows: List<Pair<String, List<Title>>>) {
+        val first = remote.isEmpty()
+        remote = rows
+        if (!first) {
+            if (touched || busy || switching || moving != null || fan.childCount == 0) return
+            val old = cur() ?: return; val new = buildSections().firstOrNull { it.label == old.label }
+            if (new?.items?.map { it.key } == old.items.map { it.key }) return
+            val shown = old.items.getOrNull(selOf(old))?.key
+            sel[old.label] = max(0, new?.items?.indexOfFirst { it.key == shown } ?: 0)
+        }
+        build(0, animate = false)
     }
 
     // ---------- small view helpers ----------
@@ -352,7 +384,8 @@ class MainActivity : Activity() {
     private fun build(dir: Int, animate: Boolean = true) {
         val keepLabel = cur()?.label
         sections = buildSections()
-        if (dir == 0) si = sections.indexOfFirst { it.label == keepLabel }.takeIf { it >= 0 } ?: si.coerceIn(0, max(0, sections.size - 1))
+        if (dir == 0) si = sections.indexOfFirst { it.label == keepLabel }.takeIf { it >= 0 } ?: si
+        si = si.coerceIn(0, max(0, sections.size - 1)) // a fresh catalogue may have fewer rows
         val old = (0 until fan.childCount).map { fan.getChildAt(it) }
         peek.animate().alpha(0f).translationY(px(30)).setDuration(200).start()
         if (animate && old.isNotEmpty()) {
@@ -434,7 +467,7 @@ class MainActivity : Activity() {
 
     // ---------- remote ----------
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        dusk.nudge()
+        dusk.nudge(); touched = true
         if (busy) return true
         val code = e.keyCode
         val isOk = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
@@ -600,6 +633,7 @@ class MainActivity : Activity() {
             val had = sections.firstOrNull()?.label == "Continua"; val now = store.list().isNotEmpty()
             if (had || now || fan.childCount == 0) { shownKey = null; build(0, animate = false) }
         }
+        front = true; touched = false; refreshRows()
     }
 
     /** An update switches the voice-search service off; with the one-time grant (adb pm grant ... WRITE_SECURE_SETTINGS) the Home switches it back on. */
@@ -621,7 +655,7 @@ class MainActivity : Activity() {
         Img.clear()
     }
 
-    override fun onPause() { super.onPause(); dusk.stop(); dwell?.let { ui.removeCallbacks(it) } }
+    override fun onPause() { super.onPause(); dusk.stop(); front = false; ui.removeCallbacks(refresh); dwell?.let { ui.removeCallbacks(it) } }
 
     private fun refreshWifi() {
         val ssid = runCatching { (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).connectionInfo.ssid.trim('"') }.getOrNull()
