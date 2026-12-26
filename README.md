@@ -79,8 +79,7 @@ adb shell pm enable com.google.android.tvlauncher                  # to undo
 To go back, open the Settings card and choose to remove TVHome: it turns the TV's own Home back on first. We tried it on a Sony up to the last screen, not the final uninstall. On a Sony, `TV_IP=<TV_IP> ./sony-restore.sh` also re-enables the system apps.
 
 <div align="center">
-<a href="docs/leds-sides.webp"><img src="docs/leds-sides.webp" alt="Two ways to place the strip on a 109 by 62.5 cm TV. Three sides, TV on a stand: 33, 63 and 33 LEDs, 2.15 m. Four sides, TV on the wall: 193 LEDs, 3.2 m, not in the app yet." width="640"></a>
-<br><sub>Where the LED strip goes on a 49" TV, on three sides or four. Simulated light; picture: NASA, ESA, CSA, STScI.</sub>
+<a href="docs/leds-sizes.webp"><img src="docs/leds-sizes.webp" alt="Two ways to place the strip on a 109 by 62.5 cm TV. Three sides, TV on a stand: 55, 105 and 55 cm, 129 LEDs. Four sides, TV on the wall: 57, 103, 57 and 103 cm, 192 LEDs, not in the app yet." width="640"></a>
 </div>
 
 ## Good to know
@@ -118,4 +117,4 @@ flowchart LR
 
 TVHome hosts no content. It is a client for a third-party website, and what you watch with it is your responsibility under the laws of your country. It is not affiliated with TCL, Sony, Google or any streaming service.
 
-[MIT](LICENSE). The Sora font is bundled under the SIL Open Font License.
+[MIT](LICENSE). The Sora font is bundled under the SIL Open Font License. The space picture in the LED drawing is by NASA, ESA, CSA, STScI.
