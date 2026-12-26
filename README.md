@@ -2,145 +2,115 @@
 
 # TVHome
 
-**A fast, good-looking Home screen for cheap Android TVs, with built-in search and playback. No streaming subscriptions needed.**
+**A fast, good-looking Home screen for cheap Android TVs, with search, playback and ambient LEDs that follow the screen.**
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Android%20TV-7F52FF)
 ![Android 9+](https://img.shields.io/badge/Android%209%2B-TV-3DDC84)
+![WLED](https://img.shields.io/badge/LEDs-WLED-E8590C)
 
-<img src="docs/hero.jpg" alt="TVHome Home screen" width="860">
+<img src="docs/leds-live.webp" alt="TVHome on a TV, with the wall behind it lit by the colours on screen" width="860">
+<br><sub>Simulation, drawn with the same maths the app uses. <a href="LEDS.md">Here is the real one.</a></sub>
 
 </div>
 
 ## What it is
 
-The launcher that ships with a budget Android TV is slow, full of ads and sponsored rows, and wants a subscription for everything. TVHome replaces it with one screen: a fan of cards (continue watching, your apps, what's trending, new releases, top 10) over a slowly moving dusk background.
+The Home that ships with a budget Android TV is slow and full of ads. TVHome replaces it with one screen: a fan of cards with what you were watching, your apps, and what is new. Pick a title and it plays.
 
-Pick a title and it plays. Search, catalogue and streams are fetched on the TV itself from StreamingCommunity, so **you need no streaming subscriptions and no server or computer on the side**.
+Everything runs on the TV: **no subscription, no server, no computer on the side.**
 
-It was built on a TCL TV with 1 GB of RAM and a weak GPU, so most of the code is about doing less: one small bitmap stretched over the screen instead of seven blended layers, cards freed while a film plays, a decoder workaround for the TV's flaky H.264 chip.
+## Ambient LEDs
 
-## Look and feel
+Stick an LED strip behind the TV and the wall takes the colours of the screen, in every app that is not copy-protected. There is no extra box: the TV reads its own screen and sends the colours over Wi-Fi to a small [WLED](https://kno.wled.ge) board.
+
+You need a WS2812B strip, a D1 Mini, a 5 V power supply and four wires.
+
+**→ [Build it: parts, wiring, settings](LEDS.md)**
+
+<div align="center"><a href="LEDS.md"><img src="docs/leds-wiring.png" alt="Wiring: D1 Mini, LED strip and power supply" width="620"></a></div>
+
+## The Home
 
 <div align="center">
 <img src="docs/demo.gif" alt="Browsing the fan: smooth section changes and film previews" width="760">
+<br><sub>Recorded on a real TV.</sub>
 </div>
 
-- **One fan of cards.** ← → browse, ↑ ↓ switch section (Continue, Apps, Trending, New, Top 10). The list loops. Animations stay smooth on budget hardware (the GIF above was recorded on a real TV, not an emulator).
-- **Film preview.** Rest on a title for a moment and its backdrop fades in over the background.
-
-<div align="center">
-<img src="docs/film-preview.jpg" alt="Backdrop of the selected title behind the fan" width="760">
-</div>
-
-- **Hold OK** on a card to move it, hide it from the Home, or bring it back.
-- **Cinema transition.** Pressing play closes cinemascope bars, goes to black with the title, then starts the film.
+- **← →** browse, **↑ ↓** change section, **hold OK** to move or hide a card.
+- **Search** the whole catalogue, also by voice: "cerca *Matrix* su TV home".
+- **The player** resumes where you stopped, offers the next episode and survives weak Wi-Fi.
+- **Night sound**: dialogue stays audible, explosions don't wake the house.
 
 <div align="center">
 <img src="docs/search.jpg" alt="Search" width="420"> <img src="docs/detail.jpg" alt="Title page" width="420">
 </div>
 
-## What it does
+## Install
 
-- **Search** across the whole catalogue, using the TV's own keyboard.
-- **Voice search**: say "cerca *Matrix* su TV home" to the Google Assistant button. TVHome reads what the Assistant heard and runs the search itself.
-- **Player** (ExoPlayer, HLS) that resumes where you stopped, remembers each episode, offers the next one, and survives weak Wi-Fi by retrying with a fresh link.
-- **Audio compressor** for night viewing: dialogue stays audible, explosions don't wake the house. It uses Android's own `DynamicsProcessing`.
-- **Trailers** open in the YouTube TV app.
-- Shows the Wi-Fi name, and explains Chromecast in three steps for people who don't know the TV has it.
+You need a TV with Android 9 or newer, [ADB](https://developer.android.com/tools/adb) on your computer, and network debugging switched on in the TV's Developer options.
+
+**1. Build it**
+
+```bash
+git clone https://github.com/stekblog/TV-Home.git && cd TV-Home
+echo "sdk.dir=/path/to/android/sdk" > local.properties   # your own SDK path
+./gradlew :app:assembleDebug
+```
+
+**2. Install it**
+
+```bash
+adb connect <TV_IP>:5555
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell pm grant dev.stek.tvhome android.permission.ACCESS_FINE_LOCATION   # to read the Wi-Fi name
+adb shell pm grant dev.stek.tvhome android.permission.WRITE_SECURE_SETTINGS  # to keep voice search on
+```
+
+**3. Make it the Home.** Press the Home button and pick TVHome. If the TV keeps going back to its own launcher, switch that off:
+
+```bash
+adb shell pm disable-user --user 0 com.google.android.tvlauncher   # the name varies by brand
+adb shell pm enable com.google.android.tvlauncher                  # to undo
+```
+
+**4. LEDs, if you want them:** [LEDS.md](LEDS.md).
+
+To go back, open the Settings card and choose to remove TVHome: it turns the TV's own Home back on first. We tried it on a Sony up to the last screen, not the final uninstall. On a Sony, `TV_IP=<TV_IP> ./sony-restore.sh` also re-enables the system apps.
+
+## Good to know
+
+- Tested on two TVs: a TCL (Android 11, 1 GB) and a Sony BRAVIA (Android 9, 2 GB). The LEDs only on the Sony.
+- The interface is in **Italian**. To translate it, give the `.kt` files and `strings.xml` to any AI assistant and ask for the visible text only.
+- Titles and streams come from StreamingCommunity, a third-party site: it can move, change or go offline without notice.
+- Some files don't suit the TCL's video chip; there TVHome falls back to software decoding, 720p at most.
+- Voice search depends on how the Google Assistant shows a command, so an Assistant update can break it.
+- Don't install an update while a film is playing.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A[Home / Search] -->|title id| B[Sc.kt]
-    B -->|find current domain| C[Site login page]
-    B -->|catalogue, search| D[Site API]
-    B -->|iframe → embed page| E[Video host]
-    E -->|signed HLS playlist| F[ExoPlayer]
-    F --> G[TV decoder + DynamicsProcessing]
+    A[Home / Search] -->|title| B[Sc.kt]
+    B -->|catalogue, search| C[Site]
+    B -->|stream| D[Player]
+    D --> E[Screen]
+    E -->|edge colours, Wi-Fi| F[LEDs behind the TV]
 ```
 
-Everything runs on the TV. The site's domain changes often, so `Sc.kt` looks up the current one on start and caches it.
-
-## Install
-
-You need a TV with Android 9 or newer and [ADB](https://developer.android.com/tools/adb) on your computer. Turn on Developer options and network debugging on the TV first.
-
-1. Build the APK yourself (see [Build from source](#build-from-source) below).
-2. Connect and install:
-
-```bash
-adb connect <TV_IP>:5555
-adb install -r app-debug.apk
-adb shell pm grant dev.stek.tvhome android.permission.ACCESS_FINE_LOCATION   # needed to read the Wi-Fi name
-adb shell pm grant dev.stek.tvhome android.permission.WRITE_SECURE_SETTINGS  # lets the app keep voice search switched on
-```
-
-3. Make it the Home. Press the Home button and pick TVHome as the default. If the TV keeps asking for its own launcher, disable it (the package name varies by brand; on the TCL it was `com.google.android.tvlauncher`):
-
-```bash
-adb shell pm disable-user --user 0 com.google.android.tvlauncher
-# undo: adb shell pm enable com.google.android.tvlauncher
-```
-
-> **Fill in your own values.** Anything that depends on your network is left for you to complete. Replace `<TV_IP>` above with your TV's address. The same goes for `sony-restore.sh`, which reads it from the `TV_IP` variable:
-> `TV_IP=<your TV's IP> ./sony-restore.sh`
-
-### LEDs behind the TV (optional)
-
-An addressable strip behind the TV follows whatever is on screen, in every app, with no extra box: TVHome sends the colours over Wi-Fi to a [WLED](https://kno.wled.ge) controller. It finds the controller by itself; without one, nothing happens.
-
-```bash
-adb shell appops set dev.stek.tvhome PROJECT_MEDIA allow   # otherwise Android asks at every start
-# only if the strip also runs up the left side and down the right one: how many LEDs are on each
-adb shell am start -S -n dev.stek.tvhome/.MainActivity --ei ledsLeft 33 --ei ledsRight 33
-```
-
-The strip starts at the bottom left, looking at the screen. Protected apps such as Netflix cannot be read, so there the LEDs stay off. In WLED, set the current limit to what your power supply can give.
-
-## Build from source
-
-```bash
-git clone https://github.com/stek765/TV-Home.git && cd TV-Home
-echo "sdk.dir=/path/to/android/sdk" > local.properties   # your own SDK path
-./gradlew :app:assembleDebug
-# → app/build/outputs/apk/debug/app-debug.apk
-```
-
-## Language
-
-The interface text is in **Italian**. If you want it in English, have an AI translate the strings: paste the `.kt` files in `app/src/main/java/dev/stek/tvhome/` and `app/src/main/res/values/strings.xml` into any assistant and ask it to translate every user-visible Italian string, leaving the code unchanged. The voice trigger ("cerca … su TV home") lives in `Voice.kt`.
-
-## Limits
-
-- Tested on two TVs: a TCL (Android 11, 1 GB RAM) and a Sony BRAVIA (Android 9, 2 GB). Anything else is untested.
-- The TCL's hardware H.264 decoder refuses some normal files; TVHome falls back to the software decoder for those titles (720p max). After many abrupt interruptions the chip can stay broken until the TV is rebooted.
-- Don't install an update while a film is playing.
-- Voice search depends on how the Google Assistant prints a command on screen; it can break with an Assistant update. Only the "cerca/trova … su TV home" phrasing is supported.
-- The Wi-Fi name needs the system location switched on, not just the app permission.
-- The streaming source can move, change protection or go offline without notice.
-- It replaces the launcher; Live TV apps keep working but are not integrated.
+| File | What it does |
+|---|---|
+| `MainActivity.kt`, `Ui.kt` | the Home: cards, sections, remote |
+| `Leds.kt` | reads the screen, drives the LEDs |
+| `Sc.kt` | finds the site, catalogue, streams |
+| `PlayerActivity.kt` | player, retries, night sound |
+| `SearchActivity.kt`, `Voice.kt` | search, by keyboard and by voice |
+| `DetailActivity.kt`, `Store.kt` | title page, continue watching |
+| `Restore.kt`, `sony-restore.sh` | the way back to the TV's own Home |
+| `tools/wled_setup.py` | sets up the LED board |
 
 ## Legal
 
 TVHome hosts no content. It is a client for a third-party website, and what you watch with it is your responsibility under the laws of your country. It is not affiliated with TCL, Sony, Google or any streaming service.
-
-## Layout
-
-```
-app/src/main/java/dev/stek/tvhome/
-  MainActivity.kt    Home: the fan, sections, remote handling
-  Ui.kt              cards, pills, dusk background, horizon, image loader
-  Sc.kt              domain discovery, catalogue, search, stream extraction
-  PlayerActivity.kt  ExoPlayer, decoder workarounds, retries, compressor
-  SearchActivity.kt  search screen
-  DetailActivity.kt  title page, seasons and episodes
-  Voice.kt           voice-search accessibility service
-  Store.kt           "continue watching" storage
-sony-restore.sh      re-enables the Sony system apps that were disabled
-```
-
-## License
 
 [MIT](LICENSE). The Sora font is bundled under the SIL Open Font License.
