@@ -26,6 +26,11 @@ Stick an LED strip behind the TV and the wall takes the colours of the screen, i
 
 You need a WS2812B strip, a D1 Mini, a 5 V power supply and four wires.
 
+<div align="center">
+<a href="LEDS.md"><img src="docs/leds-sides.webp" alt="Two ways to place the strip on a 109 by 62.5 cm TV. Three sides, TV on a stand: 33, 63 and 33 LEDs, 2.15 m. Four sides, TV on the wall: 193 LEDs, 3.2 m, not in the app yet." width="860"></a>
+<br><sub>Sizes of our 49" TV; the numbers are LEDs per side, 60 per metre. The light is a simulation. Picture on the screen: NASA, ESA, CSA, STScI.</sub>
+</div>
+
 **→ [Build it: parts, wiring, settings](LEDS.md)**
 
 <div align="center"><a href="LEDS.md"><img src="docs/leds-wiring.png" alt="Wiring: D1 Mini, LED strip and power supply" width="620"></a></div>
