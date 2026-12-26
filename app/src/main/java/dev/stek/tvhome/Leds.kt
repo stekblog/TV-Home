@@ -41,8 +41,10 @@ class LedService : Service() {
     companion object {
         const val ASK = 77
         private const val W = 64; private const val H = 36
-        private const val PERIOD = 66L     // ~15 updates per second
-        private const val EASE = 0.35f     // share of the way to the new colour per update: ~150 ms, no flicker on cuts
+        private const val PERIOD = 33L     // ~30 updates per second
+        // How fast a LED reaches its new colour. It moves like a damped spring: sets off gently, speeds up, lands without
+        // bouncing, so a cut is soft but not late (90% there in ~350 ms). Taste: lower is slower.
+        private const val SPEED = 11f
         private const val DARK = 18        // brightest channel of a letterbox bar (they are rarely pure 0)
         // LEDs are linear, pictures are not: without it dark scenes glow grey
         private val LINEAR = FloatArray(256) { Math.pow(it / 255.0, 2.2).toFloat() }
@@ -89,6 +91,7 @@ class LedService : Service() {
     private var socket = DatagramSocket()
     private lateinit var to: InetAddress
     private lateinit var now: FloatArray
+    private lateinit var pace: FloatArray // how fast each colour is changing, per second
     private var left = 0; private var right = 0
     private val px = IntArray(W * H)
     private var readAt = 0L
@@ -107,7 +110,7 @@ class LedService : Service() {
         val p = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, grant)
         projection = p
         p.registerCallback(object : MediaProjection.Callback() { override fun onStop() = stopSelf() }, h)
-        now = FloatArray(w.second * 3)
+        now = FloatArray(w.second * 3); pace = FloatArray(w.second * 3)
         val prefs = getSharedPreferences("leds", MODE_PRIVATE)
         left = prefs.getInt("ledsLeft", 0).coerceIn(0, w.second); right = prefs.getInt("ledsRight", 0).coerceIn(0, w.second - left)
         val r = ImageReader.newInstance(W, H, PixelFormat.RGBA_8888, 3); reader = r
@@ -140,10 +143,11 @@ class LedService : Service() {
     private fun tick() {
         val t = System.nanoTime() / 1_000_000
         if (lastTick != 0L && t - lastTick > 2_500) Log.w("TVHome", "leds: held up for ${t - lastTick} ms") // seen once on the Sony, cause unknown
+        val dt = if (lastTick == 0L) PERIOD / 1000f else (t - lastTick) / 1000f
         lastTick = t
         val on = getSystemService(PowerManager::class.java).isInteractive
-        if (on) { mix(); send(); off = false } else if (!off) { now.fill(0f); send(); off = true } // TV in standby
-        if (++ticks % 450 == 0) { Log.i("TVHome", "leds: $frames pictures in 450 ticks, bar $bar"); frames = 0 }
+        if (on) { mix(dt); send(); off = false } else if (!off) { now.fill(0f); pace.fill(0f); send(); off = true } // TV in standby
+        if (++ticks % 900 == 0) { Log.i("TVHome", "leds: $frames pictures in 900 ticks, bar $bar"); frames = 0 }
         h.postDelayed(::tick, if (on) PERIOD else 1_000L)
     }
 
@@ -155,12 +159,17 @@ class LedService : Service() {
         while (n < H / 4 && dark(n) && dark(H - 1 - n)) n++
         if (n == H / 4) return // a dark scene says nothing about the bars
         if (n == barSeen) barTimes++ else { barSeen = n; barTimes = 1 }
-        if (barTimes == 15) bar = n // same answer for a second
+        if (barTimes == 30) bar = n // same answer for a second
     }
 
     /** Each LED takes the average of the piece of picture next to it: 4 pixels along the edge, 6 going in. */
     // ponytail: bars at the sides (old 4:3 films) are not looked for, there the side LEDs just stay off
-    private fun mix() {
+    private fun mix(dt: Float) {
+        val fade = Math.exp((-SPEED * dt).toDouble()).toFloat()
+        fun ease(j: Int, goal: Float) { // critically damped spring, exact for any dt: a late update does not make it jump
+            val gap = now[j] - goal; val k = (pace[j] + SPEED * gap) * dt
+            now[j] = goal + (gap + k) * fade; pace[j] = (pace[j] - SPEED * k) * fade
+        }
         val n = now.size / 3; val top = n - left - right
         for (i in 0 until n) {
             val x0: Int; val y0: Int; val side = i < left || i >= left + top
@@ -173,9 +182,7 @@ class LedService : Service() {
             for (y in y0 until y0 + (if (side) 4 else 6)) for (x in x0 until x0 + (if (side) 6 else 4)) {
                 val c = px[y * W + x]; r += c and 255; g += c shr 8 and 255; b += c shr 16 and 255
             }
-            now[i * 3] += (r / 24f - now[i * 3]) * EASE
-            now[i * 3 + 1] += (g / 24f - now[i * 3 + 1]) * EASE
-            now[i * 3 + 2] += (b / 24f - now[i * 3 + 2]) * EASE
+            ease(i * 3, r / 24f); ease(i * 3 + 1, g / 24f); ease(i * 3 + 2, b / 24f)
         }
     }
 
