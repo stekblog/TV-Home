@@ -111,11 +111,9 @@ The first one takes about ten seconds. For the other two, build and install the 
 
 ```mermaid
 flowchart LR
-    A[Whatever is on screen] -->|Android mirrors it| B[64×36 picture]
-    B -->|average along the edges| C[One colour per LED]
-    C -->|softened, whites held down| D[30 updates a second]
-    D -->|Wi-Fi, DDP| E[WLED on the D1 Mini]
-    E --> F[LED strip]
+    A[Screen] -->|mirrored| B[64×36 picture]
+    B -->|edges| C[One colour per LED]
+    C -->|Wi-Fi| D[Board and strip]
 ```
 
 - **Soft but not late.** Each colour moves like a damped spring: it sets off gently, speeds up, and is 90% there in under 0.4 seconds.
