@@ -30,12 +30,6 @@ You need a WS2812B strip, a D1 Mini, a 5 V power supply and four wires.
 
 <div align="center"><a href="LEDS.md"><img src="docs/leds-wiring.png" alt="Wiring: D1 Mini, LED strip and power supply" width="620"></a></div>
 
-<div align="center">
-<br>
-<a href="docs/leds-sides.webp"><img src="docs/leds-sides.webp" alt="Two ways to place the strip on a 109 by 62.5 cm TV. Three sides, TV on a stand: 33, 63 and 33 LEDs, 2.15 m. Four sides, TV on the wall: 193 LEDs, 3.2 m, not in the app yet." width="440"></a>
-<br><sub>Three sides or four, on our 49" TV. Click to enlarge. Simulated light; picture: NASA, ESA, CSA, STScI.</sub>
-</div>
-
 ## The Home
 
 <div align="center">
@@ -83,6 +77,11 @@ adb shell pm enable com.google.android.tvlauncher                  # to undo
 **4. LEDs, if you want them:** [LEDS.md](LEDS.md).
 
 To go back, open the Settings card and choose to remove TVHome: it turns the TV's own Home back on first. We tried it on a Sony up to the last screen, not the final uninstall. On a Sony, `TV_IP=<TV_IP> ./sony-restore.sh` also re-enables the system apps.
+
+<div align="center">
+<a href="docs/leds-sides.webp"><img src="docs/leds-sides.webp" alt="Two ways to place the strip on a 109 by 62.5 cm TV. Three sides, TV on a stand: 33, 63 and 33 LEDs, 2.15 m. Four sides, TV on the wall: 193 LEDs, 3.2 m, not in the app yet." width="640"></a>
+<br><sub>Where the LED strip goes on a 49" TV, on three sides or four. Simulated light; picture: NASA, ESA, CSA, STScI.</sub>
+</div>
 
 ## Good to know
 
