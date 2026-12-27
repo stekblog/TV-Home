@@ -24,7 +24,7 @@ Everything runs on the TV: **no subscription, no server, no computer on the side
 
 Stick an LED strip behind the TV and the wall takes the colours of the screen, in every app that is not copy-protected. There is no extra box: the TV reads its own screen and sends the colours over Wi-Fi to a small [WLED](https://kno.wled.ge) board.
 
-<div align="center"><img src="docs/leds-pixels.webp" alt="The TV keeps a tiny 64 by 36 pixel copy of its screen. Each of the 129 LEDs takes the average colour of the 24 pixels next to it." width="760"></div>
+<p align="center"><img src="docs/leds-pixels.webp" alt="The TV keeps a tiny 64 by 36 pixel copy of its screen. Each of the 129 LEDs takes the average colour of the 24 pixels next to it." width="760"></p>
 
 You need a WS2812B strip, a D1 Mini, a 5 V power supply and four wires.
 
