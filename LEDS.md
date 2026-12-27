@@ -53,6 +53,7 @@ It prints each setting before changing it. Use your own number of LEDs. If your 
 | LED Preferences | Maximum PSU Current | 1000 mA |
 | LED Preferences | Turn LEDs on after power up/reset | off |
 | LED Preferences | Default target brightness | 155 |
+| LED Preferences | Off Refresh | on |
 | Sync Interfaces | Receive UDP realtime | on |
 | Sync Interfaces | Timeout | 10000 ms |
 | Sync Interfaces | Force max brightness | off |
@@ -102,6 +103,7 @@ The first one takes about ten seconds. For the other two, build and install the 
 | Nothing lights up | Is the strip's power supply really giving 5 V? Ours was not. |
 | The board vanishes from the Wi-Fi | Unplug everything, then strip first, board last. Wait 20 seconds. |
 | Black after changing WLED's settings | Restart the board. |
+| Some LEDs lit with the TV off | Turn on Off Refresh, the setup script does it. We saw this once and are still testing the fix. |
 | Colours on the wrong side | The strip starts at the other end, or the left and right numbers are swapped. |
 | Red and green swapped | WLED, LED Preferences, Color Order. |
 | Dark on Netflix and similar | Normal: protected video cannot be read. |

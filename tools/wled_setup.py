@@ -46,6 +46,7 @@ def settings(cfg):
         "Maximum PSU current (mA)": led["maxpwr"],
         "LEDs on after power up": cfg["def"]["on"],
         "Default brightness": cfg["def"]["bri"],
+        "Off refresh": led["ins"][0]["ref"],
         "Receive UDP realtime": live["en"],
         "Realtime timeout (ms)": live["timeout"] * 100,
         "Force max brightness": live["maxbri"],
@@ -79,6 +80,7 @@ def main():
     led = cfg["hw"]["led"]
     led["total"] = led["ins"][0]["len"] = a.leds
     led["maxpwr"] = led["ins"][0]["maxpwr"] = a.limit
+    led["ins"][0]["ref"] = True  # keeps sending "off": otherwise the data pin is left high and stray LEDs may light up
     change = {
         "hw": {"led": led},  # pin, strip type and colour order stay as they are
         "def": {"ps": 0, "on": False, "bri": a.brightness},
@@ -87,7 +89,7 @@ def main():
     }
     want = {
         "LED length": a.leds, "Maximum PSU current (mA)": a.limit, "LEDs on after power up": False,
-        "Default brightness": a.brightness, "Receive UDP realtime": True, "Realtime timeout (ms)": 10000,
+        "Default brightness": a.brightness, "Off refresh": True, "Receive UDP realtime": True, "Realtime timeout (ms)": 10000,
         "Force max brightness": False, "Disable realtime gamma": True, "Wi-Fi sleep": False,
     }
     for name in want:
